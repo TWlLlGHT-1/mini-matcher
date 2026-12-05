@@ -2,7 +2,7 @@
 bool can_cross(Side incoming_side,
                int limit_price_ticks,
                int best_opposite_price_ticks){
-    if(incoming_sid == Side::Buy){
+    if(incoming_side == Side::Buy){
         return limit_price_ticks>=best_opposite_price_ticks;
     }
     else{
