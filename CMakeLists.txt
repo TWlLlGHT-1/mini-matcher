@@ -28,3 +28,11 @@ target_link_libraries(order_pool PUBLIC slot_pool)
 add_executable(order_pool_test tests/order_pool_test.cpp)
 target_link_libraries(order_pool_test PRIVATE order_pool)
 add_test(NAME order_pool_test COMMAND order_pool_test)
+
+add_library(spsc_ring_buffer STATIC src/spsc_ring_buffer.cpp)
+target_include_directories(spsc_ring_buffer PUBLIC include)
+target_compile_features(spsc_ring_buffer PUBLIC cxx_std_17)
+
+add_executable(spsc_ring_buffer_test tests/spsc_ring_buffer_test.cpp)
+target_link_libraries(spsc_ring_buffer_test PRIVATE spsc_ring_buffer)
+add_test(NAME spsc_ring_buffer_test COMMAND spsc_ring_buffer_test)
