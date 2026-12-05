@@ -11,3 +11,20 @@ target_link_libraries(rule_test PRIVATE matching_rule)
 
 enable_testing()
 add_test(NAME matching_rule_test COMMAND rule_test)
+
+
+add_library(slot_pool STATIC src/slot_pool.cpp)
+target_include_directories(slot_pool PUBLIC include)
+target_compile_features(slot_pool PUBLIC cxx_std_17)
+
+add_executable(slot_pool_test tests/slot_pool_test.cpp)
+target_link_libraries(slot_pool_test PRIVATE slot_pool)
+add_test(NAME slot_pool_test COMMAND slot_pool_test)
+
+
+add_library(order_pool STATIC src/order_pool.cpp)
+target_link_libraries(order_pool PUBLIC slot_pool)
+
+add_executable(order_pool_test tests/order_pool_test.cpp)
+target_link_libraries(order_pool_test PRIVATE order_pool)
+add_test(NAME order_pool_test COMMAND order_pool_test)
