@@ -1,31 +1,46 @@
-#include <cassert>
 #include "slot_pool.hpp"
 
 int main(){
     {
         //容量为0得测试
         SlotPool pool{0};
-        assert(!pool.try_acquire().has_value());
-        assert(!pool.release(0));
+        if (pool.try_acquire().has_value()) {
+            return 1;
+        }
+        if (pool.release(0)) {
+            return 1;
+        }
     }
     {
         //容量为2
         SlotPool pool{2};
         const auto first_slot = pool.try_acquire();
         const auto second_slot = pool.try_acquire();
-        assert(!pool.try_acquire().has_value());
-        assert(first_slot.has_value());
-        assert(second_slot.has_value());
-        assert(first_slot.value()<2);
-        assert(second_slot.value()<2);
-        assert(first_slot!=second_slot);
-        bool released=pool.release(first_slot.value());
-        assert(released);
-        released=pool.release(first_slot.value());
-        assert(!released);
-        assert(!pool.release(2));
-        assert(pool.try_acquire().has_value());
-        assert(!pool.try_acquire().has_value());
+        if (pool.try_acquire().has_value()) {
+            return 1;
+        }
+        if (!first_slot.has_value() || !second_slot.has_value()) {
+            return 1;
+        }
+        if (first_slot.value() >= 2 || second_slot.value() >= 2 || first_slot == second_slot) {
+            return 1;
+        }
+
+        if (!pool.release(first_slot.value())) {
+            return 1;
+        }
+        if (pool.release(first_slot.value())) {
+            return 1;
+        }
+        if (pool.release(2)) {
+            return 1;
+        }
+        if (!pool.try_acquire().has_value()) {
+            return 1;
+        }
+        if (pool.try_acquire().has_value()) {
+            return 1;
+        }
     }
     return 0;
 }

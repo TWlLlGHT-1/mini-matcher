@@ -2,6 +2,7 @@
 #include <vector>
 #include <cstddef>
 #include <optional>
+#include <atomic>
 
 class SpscRingBuffer{
     public:
@@ -10,6 +11,6 @@ class SpscRingBuffer{
         std::optional<int> try_pop();
     private:
         std::vector<int> buffer_;
-        std::size_t read_index_{0};
-        std::size_t write_index_{0};
+        std::atomic<std::size_t> read_index_{0};
+        std::atomic<std::size_t> write_index_{0};
 };

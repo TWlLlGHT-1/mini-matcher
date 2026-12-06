@@ -33,6 +33,9 @@ add_library(spsc_ring_buffer STATIC src/spsc_ring_buffer.cpp)
 target_include_directories(spsc_ring_buffer PUBLIC include)
 target_compile_features(spsc_ring_buffer PUBLIC cxx_std_17)
 
+find_package(Threads REQUIRED)
+
 add_executable(spsc_ring_buffer_test tests/spsc_ring_buffer_test.cpp)
-target_link_libraries(spsc_ring_buffer_test PRIVATE spsc_ring_buffer)
+target_link_libraries(spsc_ring_buffer_test PRIVATE spsc_ring_buffer Threads::Threads)
 add_test(NAME spsc_ring_buffer_test COMMAND spsc_ring_buffer_test)
+

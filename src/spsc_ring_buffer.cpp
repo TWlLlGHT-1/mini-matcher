@@ -15,20 +15,24 @@ SpscRingBuffer::SpscRingBuffer(std::size_t capacity)
     : buffer_(checked_buffer_size(capacity)){}
 
 bool SpscRingBuffer::try_push(int value){
-    const std::size_t next_write_index=(write_index_ + 1) % buffer_.size();
-    if(read_index_==next_write_index){
+    const auto write_index = write_index_.load(std::memory_order_relaxed);
+    const std::size_t next_write_index=(write_index + 1) % buffer_.size();
+    const auto read_index=read_index_.load(std::memory_order_acquire);
+    if(read_index==next_write_index){
         return false;
     }
-    buffer_[write_index_]=value;
-    write_index_=next_write_index;
+    buffer_[write_index]=value;
+    write_index_.store(next_write_index,std::memory_order_release);
     return true;
 }
 
 std::optional<int> SpscRingBuffer::try_pop(){
-    if(read_index_==write_index_){
+    const auto write_index=write_index_.load(std::memory_order_acquire);
+    const auto read_index=read_index_.load(std::memory_order_relaxed);
+    if(read_index==write_index){
         return std::nullopt;
     }
-    const int value=buffer_[read_index_];
-    read_index_=(read_index_+1)%buffer_.size();
+    const int value=buffer_[read_index];
+    read_index_.store((read_index + 1)%buffer_.size(),std::memory_order_release);
     return value;
 }
