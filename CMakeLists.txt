@@ -39,3 +39,12 @@ add_executable(spsc_ring_buffer_test tests/spsc_ring_buffer_test.cpp)
 target_link_libraries(spsc_ring_buffer_test PRIVATE spsc_ring_buffer Threads::Threads)
 add_test(NAME spsc_ring_buffer_test COMMAND spsc_ring_buffer_test)
 
+
+
+add_library(order_book STATIC src/order_book.cpp)
+target_link_libraries(order_book PUBLIC order_pool)
+
+add_executable(order_book_test tests/order_book_test.cpp)
+target_link_libraries(order_book_test PRIVATE order_book)
+
+add_test(NAME order_book_test COMMAND order_book_test)
