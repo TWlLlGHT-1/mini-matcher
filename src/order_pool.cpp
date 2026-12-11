@@ -30,3 +30,17 @@ bool OrderPool::remove(std::size_t slot){
     orders_[slot].reset();
     return true;
 }
+
+bool OrderPool::reduce_quantity(std::size_t slot, std::uint64_t quantity){
+    if(quantity ==0 || slot>=orders_.size() || !orders_[slot].has_value()){
+        return false;
+    }    
+    auto& remaining=orders_[slot]->remaining_quantity;
+    if(remaining < quantity){
+        return false;
+    }
+
+    remaining-=quantity;
+
+    return true;
+}

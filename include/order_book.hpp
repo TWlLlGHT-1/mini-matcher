@@ -17,6 +17,7 @@ class OrderBook{
         bool add_resting(Side side, Order order);
         std::optional<Order> best(Side side) const;
         bool cancel(std::uint64_t order_id);
+        bool consume_best(Side side, std::uint64_t quantity);
     private:
     bool cancel_in_levels(PriceLevels& levels, std::uint64_t order_id);
         PriceLevels bids_;

@@ -12,27 +12,27 @@ bool has_best_order(const OrderBook& book, Side side, std::uint64_t order_id) {
 
 bool test_full_pool_and_best_buy() {
     OrderBook book{2};
-    return book.add_resting(Side::Buy, {1, 1}) &&
-           book.add_resting(Side::Buy, {2, 2}) &&
-           !book.add_resting(Side::Sell, {3, 3}) &&
+    return book.add_resting(Side::Buy, {1, 1, 1}) &&
+           book.add_resting(Side::Buy, {2, 2, 1}) &&
+           !book.add_resting(Side::Sell, {3, 3, 1}) &&
            has_best_order(book, Side::Buy, 2);
 }
 
 bool test_duplicate_order_ids() {
     OrderBook book{3};
-    if (!book.add_resting(Side::Buy, {42, 99}) ||
-        !book.add_resting(Side::Sell, {43, 101})) {
+    if (!book.add_resting(Side::Buy, {42, 99, 1}) ||
+        !book.add_resting(Side::Sell, {43, 101, 1})) {
         return false;
     }
 
-    if (book.add_resting(Side::Buy, {42, 98}) ||
-        book.add_resting(Side::Sell, {42, 100}) ||
-        book.add_resting(Side::Buy, {43, 98}) ||
-        book.add_resting(Side::Sell, {43, 100})) {
+    if (book.add_resting(Side::Buy, {42, 98, 1}) ||
+        book.add_resting(Side::Sell, {42, 100, 1}) ||
+        book.add_resting(Side::Buy, {43, 98, 1}) ||
+        book.add_resting(Side::Sell, {43, 100, 1})) {
         return false;
     }
 
-    return book.add_resting(Side::Sell, {44, 100}) &&
+    return book.add_resting(Side::Sell, {44, 100, 1}) &&
            has_best_order(book, Side::Buy, 42) &&
            has_best_order(book, Side::Sell, 44);
 }
@@ -40,11 +40,11 @@ bool test_duplicate_order_ids() {
 bool test_cancel() {
     OrderBook book{5};
     if (book.cancel(102) ||
-        !book.add_resting(Side::Sell, {101, 60}) ||
-        !book.add_resting(Side::Sell, {102, 50}) ||
-        !book.add_resting(Side::Sell, {103, 50}) ||
-        !book.add_resting(Side::Sell, {104, 50}) ||
-        !book.add_resting(Side::Buy, {201, 40})) {
+        !book.add_resting(Side::Sell, {101, 60, 1}) ||
+        !book.add_resting(Side::Sell, {102, 50, 1}) ||
+        !book.add_resting(Side::Sell, {103, 50, 1}) ||
+        !book.add_resting(Side::Sell, {104, 50, 1}) ||
+        !book.add_resting(Side::Buy, {201, 40, 1})) {
         return false;
     }
 
@@ -59,12 +59,12 @@ bool test_cancel() {
         return false;
     }
 
-    return book.add_resting(Side::Sell, {105, 55}) &&
+    return book.add_resting(Side::Sell, {105, 55, 1}) &&
            has_best_order(book, Side::Sell, 105) &&
            book.cancel(201) && !book.best(Side::Buy).has_value();
 }
 
-}  // namespace
+}
 
 int main() {
     if (!test_full_pool_and_best_buy()) {
