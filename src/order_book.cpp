@@ -7,11 +7,7 @@
 OrderBook::OrderBook(std::size_t capacity)
     :order_pool_(capacity){};
 
-bool OrderBook::add_resting(Side side,Order order){
-    if(order.remaining_quantity == 0){
-        return false;
-    }
-
+bool OrderBook::contains(std::uint64_t order_id) const{
     for(auto level = bids_.begin(); level != bids_.end(); ++level){
         auto& slots =level->second;
         for(auto slot = slots.begin(); slot != slots.end(); ++slot){
@@ -19,8 +15,8 @@ bool OrderBook::add_resting(Side side,Order order){
             if(!existing.has_value()){
                 throw std::logic_error("order book references an empty or invalid slot");
             }
-            if(existing.value().order_id == order.order_id){
-                return false;
+            if(existing.value().order_id == order_id){
+                return true;
             }
         }
     }
@@ -32,10 +28,21 @@ bool OrderBook::add_resting(Side side,Order order){
             if(!existing.has_value()){
                 throw std::logic_error("order book references an empty or invalid slot");
             }
-            if(existing.value().order_id == order.order_id){
-                return false;
+            if(existing.value().order_id == order_id){
+                return true;
             }
         }
+    }
+    return false;
+}
+
+bool OrderBook::add_resting(Side side,Order order){
+    if(order.remaining_quantity == 0){
+        return false;
+    }
+
+    if(contains(order.order_id)){
+        return false;
     }
 
     auto slot = order_pool_.try_insert(order);

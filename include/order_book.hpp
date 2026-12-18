@@ -14,6 +14,7 @@ using PriceLevels = std::map<int, std::deque<std::size_t>>;
 class OrderBook{
     public:
         explicit OrderBook(std::size_t capacity);
+        bool contains(std::uint64_t order_id) const;
         bool add_resting(Side side, Order order);
         std::optional<Order> best(Side side) const;
         bool cancel(std::uint64_t order_id);
