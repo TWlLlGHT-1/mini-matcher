@@ -48,3 +48,6 @@ add_executable(order_book_test tests/order_book_test.cpp)
 target_link_libraries(order_book_test PRIVATE order_book)
 
 add_test(NAME order_book_test COMMAND order_book_test)
+
+add_library(matching_engine STATIC src/matching_engine.cpp)
+target_link_libraries(matching_engine PUBLIC order_book matching_rule)
