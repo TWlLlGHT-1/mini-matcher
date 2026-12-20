@@ -54,3 +54,7 @@ target_link_libraries(matching_engine PUBLIC order_book matching_rule)
 
 add_library(csv_parser STATIC src/csv_parser.cpp)
 target_link_libraries(csv_parser PUBLIC matching_engine)
+
+add_executable(replay apps/replay.cpp)
+
+target_link_libraries(replay PRIVATE csv_parser matching_engine)
