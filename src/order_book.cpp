@@ -1,39 +1,67 @@
 #include "order_book.hpp"
 #include "order_pool.hpp"
 
+#include <tuple>
 #include <stdexcept>
 #include <iterator>
+#include <limits>
 
 OrderBook::OrderBook(std::size_t capacity)
-    :order_pool_(capacity){};
+    : order_pool_(capacity) {
+    order_index_.reserve(capacity);
+}
 
-bool OrderBook::contains(std::uint64_t order_id) const{
-    for(auto level = bids_.begin(); level != bids_.end(); ++level){
-        auto& slots =level->second;
-        for(auto slot = slots.begin(); slot != slots.end(); ++slot){
-            auto existing = order_pool_.get(*slot);
-            if(!existing.has_value()){
-                throw std::logic_error("order book references an empty or invalid slot");
-            }
-            if(existing.value().order_id == order_id){
-                return true;
-            }
-        }
-    }
+bool OrderBook::contains(OrderId order_id) const {
+    return order_index_.find(order_id)!=order_index_.end();
+}
 
-    for(auto level = asks_.begin(); level != asks_.end(); ++level){
-        auto& slots =level->second;
-        for(auto slot = slots.begin(); slot != slots.end(); ++slot){
-            auto existing = order_pool_.get(*slot);
-            if(!existing.has_value()){
-                throw std::logic_error("order book references an empty or invalid slot");
-            }
-            if(existing.value().order_id == order_id){
-                return true;
-            }
-        }
+void OrderBook::append(PriceLevel& level, SlotId slot){
+    auto& node = order_pool_.at(slot);
+    node.prev = level.tail;
+    node.next = kInvalidSlot;
+    if(level.head == kInvalidSlot){
+        level.head = slot;
     }
-    return false;
+    else{
+        auto& prev_node = order_pool_.at(level.tail);
+        prev_node.next = slot;
+    }
+    level.tail = slot;
+    level.total_quantity += node.order.remaining_quantity;
+    ++level.order_count;
+}
+
+void OrderBook::unlink(PriceLevel& level, SlotId slot){
+    auto& node = order_pool_.at(slot);
+    if (node.prev != kInvalidSlot) {
+        order_pool_.at(node.prev).next = node.next;
+    } 
+    else {
+        level.head = node.next;
+    }
+    if (node.next != kInvalidSlot) {
+        order_pool_.at(node.next).prev = node.prev;
+    } 
+    else {
+        level.tail = node.prev;
+    }
+    level.total_quantity -= node.order.remaining_quantity;
+    --level.order_count;
+}
+
+void OrderBook::remove_resting(OrderIndex::iterator index_it){
+    const auto& location = index_it->second;
+    auto level_it = location.level;
+    auto& level = level_it->second;
+    if(level.order_count == 1){
+        auto& levels = (location.side == Side::Buy)? bids_ : asks_;
+        levels.erase(level_it);
+    }
+    else{
+        unlink(level, location.slot);
+    }
+    order_pool_.remove(location.slot);
+    order_index_.erase(index_it);
 }
 
 bool OrderBook::add_resting(Side side,Order order){
@@ -46,27 +74,56 @@ bool OrderBook::add_resting(Side side,Order order){
     }
 
     auto slot = order_pool_.try_insert(order);
+
     if(!slot.has_value()){
         return false;
     }
 
-    const std::size_t slot_id = slot.value();
-    const int price = order.price_ticks;
+    const SlotId slot_id = *slot;
+    const Price price = order.price_ticks;
     auto& levels = (side == Side::Buy) ? bids_ : asks_;
 
+    auto level_it = levels.end();
+    auto index_it = order_index_.end();
+    bool created = false;
+    bool inserted = false;
+
     try {
-        levels[price].push_back(slot_id);
-    } catch (...) {
-        order_pool_.remove(slot_id);
-        const auto level = levels.find(price);
-        if (level != levels.end() && level->second.empty()) {
-            levels.erase(level);
+        std::tie(level_it, created)=levels.try_emplace(price);
+        std::tie(index_it, inserted)=order_index_.emplace(order.order_id, OrderLocation{slot_id, side, level_it});
+        if (!inserted) {
+            if (created) {
+                levels.erase(level_it);
+            }
+
+            order_pool_.remove(slot_id);
+            return false;
         }
+        if (order.remaining_quantity >
+            std::numeric_limits<Quantity>::max() - level_it->second.total_quantity) {
+            throw std::overflow_error("price level total quantity overflow");
+        }
+        append(level_it->second, slot_id);
+    }catch(...){
+        if (inserted) {
+            order_index_.erase(index_it);
+        }
+        if (created) {
+            levels.erase(level_it);
+        }
+        order_pool_.remove(slot_id);
         throw;
     }
-
     return true;
-    
+}
+
+bool OrderBook::cancel(OrderId order_id) {
+    auto index_it = order_index_.find(order_id);
+    if (index_it == order_index_.end()) {
+        return false;
+    }
+    remove_resting(index_it);
+    return true;
 }
 
 std::optional<Order> OrderBook::best(Side side) const{
@@ -75,49 +132,20 @@ std::optional<Order> OrderBook::best(Side side) const{
             return std::nullopt;
         }
         auto best_level = bids_.rbegin();
-        const std::size_t slot = best_level->second.front();
-        return order_pool_.get(slot);
+        const SlotId slot = best_level->second.head;
+        return order_pool_.at(slot).order;
     }
     else{
         if(asks_.empty()){
             return std::nullopt;
         }
         auto best_level = asks_.begin();
-        const std::size_t slot = best_level->second.front();
-        return order_pool_.get(slot);
+        const SlotId slot = best_level->second.head;
+        return order_pool_.at(slot).order;
     }
 }
 
-bool OrderBook::cancel_in_levels(PriceLevels& levels, std::uint64_t order_id){
-    for(auto level = levels.begin(); level != levels.end(); ++level){
-        auto& slots =level->second;
-        for(auto slot_it = slots.begin(); slot_it != slots.end(); ++slot_it){
-            auto order = order_pool_.get(*slot_it);
-            if(!order.has_value()){
-                throw std::logic_error("order book references an empty or invalid slot");
-            }
-            if(order.value().order_id == order_id){
-                const std::size_t slot_id = *slot_it;
-                if(!order_pool_.remove(slot_id)){
-                    throw std::logic_error("order book references an empty or invalid slot");
-                }
-                slots.erase(slot_it);
-                if(slots.empty()){
-                    levels.erase(level);
-                }
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-bool OrderBook::cancel(std::uint64_t order_id){
-    return cancel_in_levels(bids_, order_id) ||
-        cancel_in_levels(asks_, order_id);
-}
-
-bool OrderBook::consume_best(Side side, std::uint64_t quantity){
+bool OrderBook::consume_best(Side side, Quantity quantity) {
     if(quantity == 0){
         return false;
     }
@@ -130,34 +158,22 @@ bool OrderBook::consume_best(Side side, std::uint64_t quantity){
         ? std::prev(levels.end())
         : levels.begin();
 
-    auto& slots = best_level->second;
-    if (slots.empty()) {
-        throw std::logic_error("order book contains an empty price level");
-    }
+    auto& slot = best_level->second.head;
+    auto& node = order_pool_.at(slot);
 
-    const std::size_t slot_id = slots.front();
-    const auto order = order_pool_.get(slot_id);
-    if (!order.has_value()) {
-        throw std::logic_error("order book references an empty or invalid slot");
-    }
-
-    const auto remaining=order->remaining_quantity;
+    const auto remaining=node.order.remaining_quantity;
     if(quantity > remaining){
         return false;
     }
-
     if (quantity < remaining) {
-        if (!order_pool_.reduce_quantity(slot_id, quantity)) {
-            throw std::logic_error("failed to reduce the best order");
-        }
+        node.order.remaining_quantity -= quantity;
+        best_level->second.total_quantity -= quantity;
         return true;
     }
-    if (!order_pool_.remove(slot_id)) {
-        throw std::logic_error("failed to remove the filled order");
+    auto index_it = order_index_.find(node.order.order_id);
+    if (index_it == order_index_.end()) {
+        throw std::logic_error("missing order index");
     }
-    slots.pop_front();
-    if (slots.empty()) {
-        levels.erase(best_level);
-    }
+    remove_resting(index_it);
     return true;
 }

@@ -4,24 +4,45 @@
 #include "order.hpp"
 
 #include <cstddef>
-#include <deque>
 #include <map>
 #include <optional>
-#include <cstdint>
+#include <unordered_map>
 
-using PriceLevels = std::map<int, std::deque<std::size_t>>;
+struct PriceLevel {
+    SlotId head = kInvalidSlot;
+    SlotId tail = kInvalidSlot;
+    Quantity total_quantity = 0;
+    std::size_t order_count = 0;
+};
+
+using PriceLevels = std::map<Price, PriceLevel>;
+
+struct OrderLocation {
+    SlotId slot;
+    Side side;
+    PriceLevels::iterator level;
+};
 
 class OrderBook{
     public:
         explicit OrderBook(std::size_t capacity);
-        bool contains(std::uint64_t order_id) const;
+
+        OrderBook(const OrderBook&) = delete;
+        OrderBook& operator=(const OrderBook&) = delete;
+
+        bool contains(OrderId id) const;
         bool add_resting(Side side, Order order);
+        bool cancel(OrderId id);
+        bool consume_best(Side side, Quantity quantity);
         std::optional<Order> best(Side side) const;
-        bool cancel(std::uint64_t order_id);
-        bool consume_best(Side side, std::uint64_t quantity);
+
     private:
-    bool cancel_in_levels(PriceLevels& levels, std::uint64_t order_id);
+        using OrderIndex = std::unordered_map<OrderId, OrderLocation>;
+        void append(PriceLevel& level, SlotId slot);
+        void unlink(PriceLevel& level, SlotId slot);
+        void remove_resting(OrderIndex::iterator index_it);
         PriceLevels bids_;
         PriceLevels asks_;
+        std::unordered_map<OrderId, OrderLocation> order_index_;
         OrderPool order_pool_;
 };
